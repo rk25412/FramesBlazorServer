@@ -67,7 +67,6 @@
         {
             await DialogService.Alert("Error", "Select text file");
             ResetInputFile();
-            StateHasChanged();
             return;
         }
 
@@ -77,13 +76,11 @@
         {
             await DialogService.Alert("Error", "File Error");
             ResetInputFile();
-            StateHasChanged();
             return;
         }
 
         GridItem.Lines.AddRange(lines.Select(x => int.TryParse(x.Trim(), out var i) ? i : 0));
         _isFileSelected = true;
-        StateHasChanged();
     }
 
     private void ResetInputFile()

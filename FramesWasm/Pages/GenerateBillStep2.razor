@@ -98,7 +98,6 @@
         {
             await DialogService.Alert("Error", "Select text file");
             ResetInputFile();
-            StateHasChanged();
             return;
         }
 
@@ -114,7 +113,6 @@
         _inputFileKey = Guid.NewGuid().ToString();
         _data.Paid = [];
         _isPaymentFileSelected = false;
-        StateHasChanged();
     }
 
     private async Task OnSubmit()
