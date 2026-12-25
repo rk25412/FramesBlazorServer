@@ -1,4 +1,5 @@
-﻿@using OfficeOpenXml
+﻿@using FramesWasm.Models
+@using OfficeOpenXml
 @inject HttpClient HttpClient
 @inject IJSRuntime JsRuntime
 
@@ -65,7 +66,7 @@
             {
                 <InputFile class="form-control mb-2"
                            @key="@_inputFileKey"
-                           OnChange="@OnFileUpload"
+                           OnChange="@OnPaymentFileUpload"
                            multiple="false"
                            accept=".txt,text/plain" />
             }
@@ -89,21 +90,28 @@
     private readonly Step2Data _data = new();
     private bool _isPaymentFileSelected;
 
-    private async Task OnFileUpload(InputFileChangeEventArgs e)
+    private async Task OnPaymentFileUpload(InputFileChangeEventArgs e)
     {
         var file = e.File;
         var fileContents = await Helper.ReadFileAsString(file);
 
         if (string.IsNullOrEmpty(fileContents) || string.IsNullOrWhiteSpace(fileContents))
         {
-            await DialogService.Alert("Error", "Select text file");
+            await DialogService.Alert("Select text file", "Error");
             ResetInputFile();
             return;
         }
 
-        _data.Paid = fileContents.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
-            .Select(y => y.Split(" - ", StringSplitOptions.RemoveEmptyEntries))
-            .ToDictionary(x => DateOnly.ParseExact(x[0], "dd/MM/yyyy"), x => decimal.Parse(x[1]));
+        try
+        {
+            _data.Paid = Helper.ParsePayments(fileContents);
+        }
+        catch (FormatException ex)
+        {
+            await DialogService.Alert(ex.Message, "Error");
+            ResetInputFile();
+            return;
+        }
 
         _isPaymentFileSelected = true;
     }
@@ -123,6 +131,10 @@
             return;
         }
 
+        // The result is null when the user closes the dialog without choosing.
+        if (await DialogService.OpenAsync<DownloadFormatDialog>("Download Bill") is not BillFormat format)
+            return;
+
         _ = InvokeAsync(async () =>
         {
             try
@@ -139,16 +151,15 @@
                 BillGeneratorService billGeneratorService = new(ws, Year, Month, Items, _data.Paid, _data.LastMonthAmt ?? 0);
                 billGeneratorService.GenerateBill();
 
-                var fileName = $"Bill_{Year}_{Month}.xlsx";
-                using var output = new MemoryStream();
-
-                package.SaveAs(output);
+                var (extension, contentType, bytes) = format is BillFormat.Pdf
+                    ? ("pdf", "application/pdf", await ConvertToPdf(ws))
+                    : ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", package.GetAsByteArray());
 
                 await JsRuntime.InvokeVoidAsync(
                     "downloadFile",
-                    "Bill.xlsx",
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    output.ToArray());
+                    $"Bill_{Year}_{Month}.{extension}",
+                    contentType,
+                    bytes);
             }
             catch (FileNotFoundException ex)
             {
@@ -168,6 +179,13 @@
         });
 
         await ShowBusyDialog();
+    }
+
+    private async Task<byte[]> ConvertToPdf(ExcelWorksheet ws)
+    {
+        var regularFont = await HttpClient.GetByteArrayAsync("fonts/Carlito-Regular.ttf");
+        var boldFont = await HttpClient.GetByteArrayAsync("fonts/Carlito-Bold.ttf");
+        return WorksheetPdfConverter.Convert(ws, regularFont, boldFont);
     }
 
     private async Task ShowBusyDialog()

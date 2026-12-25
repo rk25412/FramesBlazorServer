@@ -65,7 +65,7 @@
 
         if (string.IsNullOrEmpty(fileContents) || string.IsNullOrWhiteSpace(fileContents))
         {
-            await DialogService.Alert("Error", "Select text file");
+            await DialogService.Alert("Select text file", "Error");
             ResetInputFile();
             return;
         }
@@ -74,7 +74,7 @@
 
         if (lines.Length != Helper.GetNoOfDays(_year, _month))
         {
-            await DialogService.Alert("Error", "File Error");
+            await DialogService.Alert($"File must have {Helper.GetNoOfDays(_year, _month)} lines, one per day", "Error");
             ResetInputFile();
             return;
         }

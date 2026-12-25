@@ -12,7 +12,7 @@ public class BillGeneratorService
     private readonly int _year, _month;
     private readonly IReadOnlyDictionary<DateOnly, decimal> _paidData;
     private readonly decimal _lastMonthAmt;
-    private readonly Dictionary<string, (int row, int col)> _allCoords = [];
+    private readonly List<(string name, (int row, int col) total)> _allCoords = [];
 
     public BillGeneratorService(
             ExcelWorksheet ws,
@@ -176,10 +176,10 @@ public class BillGeneratorService
         var startRow = lastRow + 3;
         var curRow = startRow;
 
-        foreach (var (key, (row, col)) in _allCoords)
+        foreach (var (name, (row, col)) in _allCoords)
         {
             var nameCell = GetCell(curRow, 2);
-            nameCell.Value = key;
+            nameCell.Value = name;
 
             var valCell = GetCell(curRow, 3);
             valCell.Formula = GetCell(row, col).Address;
@@ -224,7 +224,7 @@ public class BillGeneratorService
         }
 
         SetItemSummary(item.Rate ?? 0, row + 1, s.row - 1, col);
-        _allCoords.Add(item.Name, (s.row + 2, s.col));
+        _allCoords.Add((item.Name, (s.row + 2, s.col)));
 
         return (s.row + 2, s.col);
     }
