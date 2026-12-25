@@ -1,0 +1,15 @@
+@using FramesWasm.Models
+
+<p>Which format do you want to download the bill in?</p>
+<div class="d-flex justify-content-end gap-2">
+    <button class="btn btn-success"
+            type="button"
+            @onclick="@(() => DialogService.Close(BillFormat.Excel))">
+        Excel
+    </button>
+    <button class="btn btn-danger"
+            type="button"
+            @onclick="@(() => DialogService.Close(BillFormat.Pdf))">
+        PDF
+    </button>
+</div>
