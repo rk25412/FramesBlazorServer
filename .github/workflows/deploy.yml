@@ -1,0 +1,54 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Test
+        run: dotnet test FramesServer.slnx
+
+      # The site is served from /<repository name>/. This must run before publishing, because
+      # the service worker checks each file against a hash that is calculated by the publish.
+      - name: Set base path
+        run: |
+          base="/${GITHUB_REPOSITORY#*/}/"
+          sed -i "s|<base href=\"/\" />|<base href=\"$base\" />|" FramesWasm/wwwroot/index.html
+          sed -i "s|const base = \"/\";|const base = \"$base\";|" FramesWasm/wwwroot/service-worker.published.js
+          grep -q "<base href=\"$base\" />" FramesWasm/wwwroot/index.html
+          grep -q "const base = \"$base\";" FramesWasm/wwwroot/service-worker.published.js
+
+      - name: Publish
+        run: dotnet publish FramesWasm -c Release -o publish
+
+      # GitHub Pages serves 404.html for unknown addresses, which lets the app handle them.
+      - name: Add 404 page
+        run: cp publish/wwwroot/index.html publish/wwwroot/404.html
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: publish/wwwroot
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
