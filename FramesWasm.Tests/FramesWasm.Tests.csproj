@@ -27,6 +27,7 @@
   <ItemGroup>
     <None Include="..\FramesWasm\wwwroot\templates\*.xlsx" LinkBase="templates" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\FramesWasm\wwwroot\fonts\*.ttf" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\testData\*.txt" LinkBase="testData" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

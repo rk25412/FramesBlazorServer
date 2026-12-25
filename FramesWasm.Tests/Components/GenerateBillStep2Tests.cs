@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using OfficeOpenXml;
 using Radzen;
-using Radzen.Blazor;
 using UglyToad.PdfPig;
 
 namespace FramesWasm.Tests.Components;
@@ -143,13 +142,6 @@ public class GenerateBillStep2Tests : ComponentTestBase
         Assert.Empty(JSInterop.Invocations["downloadFile"]);
     }
 
-    private static void ChooseFormat(IRenderedComponent<RadzenDialog> dialog, string format)
-    {
-        dialog.WaitForAssertion(() => Assert.Single(dialog.FindComponents<DownloadFormatDialog>()));
-        dialog.FindComponent<DownloadFormatDialog>().FindAll("button")
-            .Single(x => x.TextContent.Trim() == format).Click();
-    }
-
     [Fact]
     public void Submit_FormatDialogClosed_DownloadsNothing()
     {
@@ -214,10 +206,32 @@ public class GenerateBillStep2Tests : ComponentTestBase
         dialog.WaitForAssertion(() => Assert.DoesNotContain("Generating Bill", dialog.Markup), Timeout);
     }
 
-    [Fact]
-    public void Submit_TemplateMissing_NotifiesErrorAndDownloadsNothing()
+    [Theory]
+    [InlineData("templates/", "Excel")]
+    [InlineData("templates/", "PDF")]
+    [InlineData("fonts/", "PDF")]
+    public void Submit_FileMissingOnServer_NotifiesErrorAndDownloadsNothing(string missing, string format)
     {
-        TemplatesAvailable = false;
+        MissingFiles.Add(missing);
+        var dialog = RenderDialogHost();
+        var cut = RenderStep2();
+        UploadPayments(cut);
+        cut.Find("input.form-control").Change("1000");
+
+        _ = cut.Find("form").SubmitAsync();
+        ChooseFormat(dialog, format);
+
+        var notifications = Services.GetRequiredService<NotificationService>();
+        cut.WaitForAssertion(() => Assert.Single(notifications.Messages), Timeout);
+        Assert.Equal(NotificationSeverity.Error, notifications.Messages.Single().Severity);
+        Assert.Empty(JSInterop.Invocations["downloadFile"]);
+        dialog.WaitForAssertion(() => Assert.DoesNotContain("Generating Bill", dialog.Markup), Timeout);
+    }
+
+    [Fact]
+    public void Submit_ExcelChosen_DoesNotNeedPdfFonts()
+    {
+        MissingFiles.Add("fonts/");
         var dialog = RenderDialogHost();
         var cut = RenderStep2();
         UploadPayments(cut);
@@ -226,9 +240,6 @@ public class GenerateBillStep2Tests : ComponentTestBase
         _ = cut.Find("form").SubmitAsync();
         ChooseFormat(dialog, "Excel");
 
-        var notifications = Services.GetRequiredService<NotificationService>();
-        cut.WaitForAssertion(() => Assert.Single(notifications.Messages), Timeout);
-        Assert.Equal(NotificationSeverity.Error, notifications.Messages.Single().Severity);
-        Assert.Empty(JSInterop.Invocations["downloadFile"]);
+        cut.WaitForAssertion(() => Assert.Single(JSInterop.Invocations["downloadFile"]), Timeout);
     }
 }
